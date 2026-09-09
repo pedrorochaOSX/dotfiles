@@ -1,5 +1,3 @@
-alacritty
-ghostty
 audacious
 baobab
 base
@@ -13,6 +11,7 @@ file-roller
 firefox
 gamescope
 gdm
+ghostty
 github-cli
 gnome-backgrounds
 gnome-calculator

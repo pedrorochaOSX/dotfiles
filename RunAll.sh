@@ -2,7 +2,18 @@
 
 set -euo pipefail
 
-GITHUB_BASE_URL="https://raw.githubusercontent.com/pedrorochaOSX/dotfiles/refs/heads/main"
+# Detect whether running locally or piped via curl
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" 2>/dev/null && pwd || true)"
+
+if [[ -n "$SCRIPT_DIR" && -d "$SCRIPT_DIR/scripts" ]]; then
+  DOTFILES_DIR="$SCRIPT_DIR"
+else
+  TMP_DIR=$(mktemp -d)
+  trap 'rm -rf "$TMP_DIR"' EXIT INT TERM
+  echo "Downloading dotfiles archive..."
+  curl -fsSL "https://github.com/pedrorochaOSX/dotfiles/archive/refs/heads/main.tar.gz" | tar -xz -C "$TMP_DIR"
+  DOTFILES_DIR="$TMP_DIR/dotfiles-main"
+fi
 
 declare -A SCRIPT_DESCRIPTIONS=(
   ["InstallPackages.sh"]="Install packages (pacman)"
@@ -57,8 +68,14 @@ ask_script() {
         break
         ;;
       v|V|view|VIEW|View)
-        echo "---- $script (from GitHub) ----"
-        curl -sL "$GITHUB_BASE_URL/$script"
+        echo "---- $script ----"
+        if [[ -f "$DOTFILES_DIR/scripts/$script" ]]; then
+          cat "$DOTFILES_DIR/scripts/$script"
+        elif [[ -f "$DOTFILES_DIR/$script" ]]; then
+          cat "$DOTFILES_DIR/$script"
+        else
+          echo "Script file not found: $script"
+        fi
         echo "---- end ----"
         ;;
       q|Q|quit|QUIT|Quit)
@@ -74,8 +91,18 @@ ask_script() {
 
 run_script() {
   local script="$1"
-  echo "Running $script from GitHub..."
-  curl -sL "$GITHUB_BASE_URL/$script" | bash
+  local script_path="$DOTFILES_DIR/scripts/$script"
+  if [[ ! -f "$script_path" ]]; then
+    script_path="$DOTFILES_DIR/$script"
+  fi
+
+  if [[ ! -f "$script_path" ]]; then
+    echo "Error: $script not found at $script_path"
+    return 1
+  fi
+
+  echo "Running $script..."
+  bash "$script_path"
 }
 
 if [[ $NONINTERACTIVE -eq 1 ]]; then

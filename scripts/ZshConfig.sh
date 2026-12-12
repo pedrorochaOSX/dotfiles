@@ -2,27 +2,38 @@
 
 set -euo pipefail
 
-cd ~/;
+cd ~/
 
-echo "Verifying the default shell..." &&
-if [[ "$SHELL" == "$(which zsh)" ]]; then
-    echo "Zsh is the default shell!";
+echo "Verifying the default shell..."
+
+zsh_path="$(command -v zsh)" || {
+  echo "Zsh is not installed."
+  exit 1
+}
+
+current_shell="$(getent passwd "$USER" | cut -d: -f7)"
+
+if [[ "$(readlink -f "$current_shell")" == "$(readlink -f "$zsh_path")" ]]; then
+  echo "Zsh is the default shell!"
+elif getent -s files passwd "$USER" >/dev/null 2>&1; then
+  echo "Zsh is not the default shell."
+  echo "Setting Zsh as the default shell..."
+  chsh -s "$zsh_path" </dev/tty
 else
-    echo "Zsh is not the default shell." &&
-    echo "Setting Zsh as the default shell..." &&
-	sudo chsh -s $(which zsh) $USER </dev/tty;
+  echo "Account $USER is managed by SSSD/AD."
+  echo "Skipping chsh; use sss_override or change loginShell centrally."
 fi
 
-echo "Installing Oh My Zsh...";
+echo "Installing Oh My Zsh..."
 if [ -d "$HOME/.oh-my-zsh" ]; then
-	echo "Oh My Zsh has been already installed."
+  echo "Oh My Zsh has been already installed."
 else
-	RUNZSH=no CHSH=no sh -c "$(curl -fsSL https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/master/tools/install.sh)"
+  RUNZSH=no CHSH=no sh -c "$(curl -fsSL https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/master/tools/install.sh)"
 fi
 
-echo "Installing custom zsh theme...";
+echo "Installing custom zsh theme..."
 mkdir -p ~/.oh-my-zsh/custom/themes
-cat << 'EOF' > ~/.oh-my-zsh/custom/themes/pedrorochaosx.zsh-theme
+cat <<'EOF' >~/.oh-my-zsh/custom/themes/pedrorochaosx.zsh-theme
 # pedrorochaosx-zsh-theme
 # Use with a dark background and 256-color terminal!
 
@@ -41,7 +52,19 @@ function box_name {
   echo "${box:gs/%/%%}"
 }
 
-PROMPT="%B%{$FG[208]%}%n %{$FG[239]%}at %{$FG[220]%}%D{%Y-%m-%d} %* %{$FG[239]%}in %{$FG[226]%}%~%{$reset_color%}\$(git_prompt_info)\$(ruby_prompt_info) \$(virtualenv_info)>%b "
+function git_origin_info {
+    local origin_url
+
+    origin_url="$(command git config --get remote.origin.url 2>/dev/null)" || return
+    [[ -z "$origin_url" ]] && return
+
+    # Prevent '%' characters in URLs from being interpreted as prompt escapes.
+    origin_url="${origin_url//\%/%%}"
+
+    print -nr -- "%{$FG[239]%}->%{$FG[243]%}${origin_url}%{$reset_color%}"
+}
+
+PROMPT="%B%{$FG[124]%}%D{%Y-%m-%d}_%*%{$FG[239]%}: %{$FG[220]%}%n %{$FG[239]%}in %{$FG[226]%}%~%{$reset_color%}\$(git_prompt_info)\$(git_origin_info)\$(ruby_prompt_info) \$(virtualenv_info)%B->%b "
 
 ZSH_THEME_GIT_PROMPT_PREFIX="%B%{$FG[239]%}->%{$FG[255]%}"
 ZSH_THEME_GIT_PROMPT_SUFFIX="%{$reset_color%}%b"
@@ -51,7 +74,7 @@ ZSH_THEME_RUBY_PROMPT_PREFIX=" %{$FG[239]%}using%{$FG[243]%} ‹"
 ZSH_THEME_RUBY_PROMPT_SUFFIX="›%{$reset_color%}"
 EOF
 
-cat << 'EOF' > ~/.zshrc
+cat <<'EOF' >~/.zshrc
 # If you come from bash you might have to change your $PATH.
 # export PATH=$HOME/bin:$HOME/.local/bin:/usr/local/bin:$PATH
 
@@ -158,16 +181,10 @@ source $ZSH/oh-my-zsh.sh
 alias lsblkk='echo "lsblk -o NAME,TYPE,FSTYPE,FSUSE%,FSAVAIL,SIZE,MOUNTPOINTS"; lsblk -o NAME,TYPE,FSTYPE,FSUSE%,FSAVAIL,SIZE,MOUNTPOINTS'
 alias lzg='lazygit'
 alias lzd='lazydocker'
-alias gac='git add --all && git commit -m'
-alias gst='git status -s'
-alias gshow='echo "git show -U0"; git show -U0'
-alias gshows='echo "git show --stat"; git show --stat'
-alias gdiff='echo "git diff -U0"; git diff -U0'
-alias gdiffs='echo "git diff --stat"; git diff --stat'
 alias glog="git log --pretty=format:'%C(red)%h %C(yellow)%cn | %C(yellow)%cd (%cr) %C(reset)%C(white)%s' --date=format:'%a %Y/%m/%d %H:%M:%S'"
 
 if [ -z "$ZELLIJ" ] && [ -z "$SSH_CONNECTION" ] && [[ $- == *i* ]] && command -v zellij >/dev/null; then
-  	exec zellij
+        exec zellij
 fi
 
 export NVM_DIR="$HOME/.nvm"
@@ -176,9 +193,9 @@ export NVM_DIR="$HOME/.nvm"
 
 EOF
 
-if [ -n "$ZSH_VERSION" ]; then
-	source ~/.zshrc;
-	echo "Please restart your terminal or log out and log back in to apply the changes."
+if [ -n "${ZSH_VERSION:-}" ]; then
+  source ~/.zshrc
+  echo "Please restart your terminal or log out and log back in to apply the changes."
 else
-	echo "Zsh configuration written to ~/.zshrc. Start a zsh session (exec zsh) or restart your terminal to apply the changes."
+  echo "Zsh configuration written to ~/.zshrc. Start a zsh session (exec zsh) or restart your terminal to apply the changes."
 fi

@@ -1,6 +1,3 @@
-#!/usr/bin/env sh
-
-cat <<'EOF' >~/.config/zellij/config.kdl
 keybinds clear-defaults=true {
     locked {
         bind "Ctrl g" { SwitchToMode "normal"; }
@@ -456,5 +453,3 @@ show_startup_tips false
 // Default: true
 // 
 // show_release_notes false
-EOF
-

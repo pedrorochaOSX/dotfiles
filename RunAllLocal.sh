@@ -58,7 +58,13 @@ ask_script() {
         ;;
       v|V|view|VIEW|View)
         echo "---- $script (local) ----"
-        cat "$SCRIPT_DIR/$script"
+        if [[ -f "$SCRIPT_DIR/scripts/$script" ]]; then
+          cat "$SCRIPT_DIR/scripts/$script"
+        elif [[ -f "$SCRIPT_DIR/$script" ]]; then
+          cat "$SCRIPT_DIR/$script"
+        else
+          echo "Script file not found: $script"
+        fi
         echo "---- end ----"
         ;;
       q|Q|quit|QUIT|Quit)
@@ -74,7 +80,10 @@ ask_script() {
 
 run_script() {
   local script="$1"
-  local script_path="$SCRIPT_DIR/$script"
+  local script_path="$SCRIPT_DIR/scripts/$script"
+  if [[ ! -f "$script_path" ]]; then
+    script_path="$SCRIPT_DIR/$script"
+  fi
   
   if [[ ! -f "$script_path" ]]; then
     echo "Error: $script not found at $script_path"
